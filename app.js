@@ -7,9 +7,9 @@ import {upgradeFairytaleBed} from './bed.js?revision=storybook-bed-2';
 import {placeBedOccupants} from './bedding.js?revision=bedding-2';
 import {initMenu} from './menu.js?revision=room-details-1';
 import {createBedsideSlippers} from './house-slippers.js?revision=room-details-4';
-import {createFairytaleDoor,bindDoorInteraction} from './door.js?revision=camera-walls-1';
-import {createNavigation} from './navigation.js?revision=camera-walls-1';
-import {bindHouseInteraction} from './home-entrance.js?revision=camera-walls-1';
+import {createFairytaleDoor,bindDoorInteraction} from './door.js?revision=foyer-storage-1';
+import {createNavigation} from './navigation.js?revision=foyer-storage-1';
+import {bindHouseInteraction} from './home-entrance.js?revision=foyer-storage-1';
 import {createPetting} from './petting.js?revision=plump-paw-4';
 import {createStorybookDesk} from './storybook-desk.js?revision=family-print-1';
 import {createStorybookNightstand} from './storybook-nightstand.js?revision=nightstand-v5';
@@ -24,7 +24,7 @@ const menu=initMenu();
 const camera=new THREE.PerspectiveCamera(innerWidth<innerHeight?82:54,innerWidth/innerHeight,.05,200);
 const scene=new THREE.Scene();scene.background=new THREE.Color('#efe2d1');
 let renderer,orbit,plush,door,drawer,deskDrawer,wardrobeController,petting,mode='orbit',floating=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-const navigation=createNavigation(()=>door?.group.userData.angle||0,()=>door?.house.entry.angle||0);
+const navigation=createNavigation(()=>door?.group.userData.angle||0,()=>door?.house.entry.angle||0,()=>door?.house.foyer.state.amount||0);
 let lastInteraction=0,transition=null,drag=null,lastTime=0,frames=0,fpsTime=0,ready=false;
 let wheelTravel=0;
 let closeupView=null;
@@ -51,6 +51,7 @@ const walls=[];const poses={
  readingPortrait:{pos:[-11.10,2.84,16.36],target:[-11.73,2.96,13.62]},
  readingGardenPortrait:{pos:[-12.18,2.98,15.55],target:[-11.73,3.27,18.25]},
  foyer:{pos:[-8.53,3.48,11.35],target:[-2.64,.82,16.24]},
+ foyerCabinet:{pos:[.28,1.38,15.86],target:[.17,.91,18.58]},
  foyerDetail:{pos:[-.32,2.27,18.14],target:[-.17,1.67,18.91]},
  foyerRunner:{pos:[-6.48,2.40,18.36],target:[-3.74,.13,15.15]},
  foyerStitch:{pos:[-4.24,.79,18.00],target:[-3.80,.011,17.13]},
@@ -103,6 +104,12 @@ function goTo(name,instant=false){
  settingPose=true;transition=null;clearFloat();setMode('orbit');let p=poses[name];
  if(name==='gallery'){const distance=THREE.MathUtils.clamp(10.15/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect),4.8,10.5);p={pos:[2.044-distance,2.55,14.89],target:[2.044,2.27,14.89]};}
  const enteringSecret=name==='deskSecret'&&closeupView!==name;
+ if(name==='foyerCabinet'){
+  const fieldHeight=Math.max(2.35,4.95/camera.aspect);
+  const distance=fieldHeight/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)));
+  const [x,y,z]=p.target;
+  p={target:p.target,pos:[x+.06*distance,y+.22*distance,z-.974*distance]};
+ }
  closeupView=name==='notebook'||name==='deskSecret'?name:null;
  if(name==='notebook'){
   const fieldHeight=Math.max(.80,1.53/camera.aspect);
@@ -206,7 +213,8 @@ async function init(){
  const slippers=createBedsideSlippers(cloth);scene.add(slippers);meshCount+=slippers.userData.meshCount;
  door=createFairytaleDoor(gltf.scene,{
   canClose:(from,to)=>doorPathClear(navigation.canClose,from,to),
-  canCloseEntry:(from,to)=>doorPathClear(navigation.canCloseEntry,from,to)
+  canCloseEntry:(from,to)=>doorPathClear(navigation.canCloseEntry,from,to),
+  canSwingFoyer:(from,to)=>doorPathClear(navigation.canSwingFoyer,from,to),slippers
  });scene.add(door.group);meshCount+=door.group.userData.meshCount-door.group.userData.replacedMeshes;
  const desk=createStorybookDesk();deskDrawer=desk.drawerController;scene.add(desk);meshCount+=desk.userData.meshCount;
  const nightstand=await createStorybookNightstand();scene.add(nightstand);meshCount+=nightstand.userData.meshCount;

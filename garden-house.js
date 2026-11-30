@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
 import {housePalette,craft,archShape,archSurround,contactShadow} from './house-craft.js';
-import {createHomeEntrance} from './home-entrance.js?revision=camera-walls-1';
+import {createHomeEntrance} from './home-entrance.js?revision=foyer-storage-1';
 import {createReadingRoom} from './reading-room.js?revision=garden-portrait-1';
 import {createPinkCarrotGarden} from './carrot-garden.js?revision=pink-carrot-garden-1';
-import {addFoyerFurniture} from './foyer-furniture.js?revision=foyer-sewn-2';
+import {addFoyerFurniture} from './foyer-furniture.js?revision=foyer-storage-1';
 
 // Local origin is the bedroom doorway. The visitor's RIGHT is negative X.
-export function createGardenHouse(_bedroomWood,{canCloseEntry=()=>true}={}){
+export function createGardenHouse(_bedroomWood,{canCloseEntry=()=>true,canSwingFoyer,slippers}={}){
  const root=new THREE.Group();root.name='Garden house public rooms';
  const m=housePalette(),{mesh,box,oval,tube,rod,panel,group,lathe}=craft(root,'Garden house');
  let seed=771;const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
@@ -70,7 +70,7 @@ export function createGardenHouse(_bedroomWood,{canCloseEntry=()=>true}={}){
  const frontWindow=group('front garden window',[.115,0,9.32]);windowFrame(frontWindow,3.83);
  const sideWindow=group('reading garden window',[-12.92,0,5.85],Math.PI/2);windowFrame(sideWindow,3.74);
  const entry=createHomeEntrance(m,{canClose:canCloseEntry});root.add(entry.root);
- addFoyerFurniture(root,m);
+ const foyer=addFoyerFurniture(root,m,{slippers,canSwing:canSwingFoyer});
  const reading=createReadingRoom(m);root.add(reading.root);
  // Calm ceiling beams and a real linen shade replace the single bare orb.
  for(const z of [1.0,4.9,8.8])box(root,'hall ceiling timber beam',[11.25,.13,.16],[0,4.59,z],m.horizontal,.025);
@@ -151,6 +151,6 @@ export function createGardenHouse(_bedroomWood,{canCloseEntry=()=>true}={}){
  const sunGarden=new THREE.SpotLight('#fff3dc',48,20,1.12,.70,2);sunGarden.position.set(-7,7.4,12.4);sunGarden.target.position.set(-3.6,0,14.6);sunGarden.castShadow=true;sunGarden.shadow.mapSize.set(1024,1024);sunGarden.shadow.bias=-.00025;sunGarden.shadow.normalBias=.018;sunGarden.shadow.radius=3;root.add(sunGarden,sunGarden.target);
  const carrots=createPinkCarrotGarden(m);root.add(carrots.root);
  root.userData={revision:'carrot-lounge-1',reading:reading.root.userData,hallway:true,readingWing:{x:[-13.05,-5.68],z:[3.42,8.30]},entry:true,porch:true,garden:true,carrots:carrots.root.userData,preview:false};
- root.houseController={root,entry,reading,carrots,pickTargets:[...entry.pickTargets,...reading.pickTargets],update:(time,camera)=>{entry.update(time);carrots.update(time,camera);}};
+ root.houseController={root,entry,reading,carrots,foyer,pickTargets:[...entry.pickTargets,...reading.pickTargets,...foyer.pickTargets],update:(time,camera)=>{entry.update(time);foyer.update(time);carrots.update(time,camera);}};
  return root;
 }

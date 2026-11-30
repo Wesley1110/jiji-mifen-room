@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createNavigation} from '../navigation.js';
-let bedroom=0,entry=0;
-const nav=createNavigation(()=>bedroom,()=>entry);
+let bedroom=0,entry=0,consoleOpening=0;
+const nav=createNavigation(()=>bedroom,()=>entry,()=>consoleOpening);
 const move=(p,d)=>{nav.move(p,d);return p;};
 let p={x:-3.55,y:1.65,z:9.6};
 move(p,{x:0,y:0,z:3});assert(p.z<10.05,'closed bedroom door stops movement');
@@ -43,4 +43,17 @@ p={x:-11.73,y:3.3,z:15.74};
 nav.rotateAround(p,{x:4,y:0,z:0},{x:-11.73,y:3.27,z:18.25});
 assert(p.x<=-9.49,'rotating around the picture stays in the reading room beside the open arch');
 move(p,{x:3,y:0,z:0});assert(p.x>-8.95,'the same arch still permits manual travel');
+for(const x of [-1.11,1.45]){
+ const atDoor={x,y:.86,z:17.93};
+ consoleOpening=0;
+ assert(nav.allowed(atDoor),'visitor can stand in front of a closed cane door');
+ assert(!nav.canSwingFoyer(atDoor,0,1),'opening cabinet must wait for the visitor');
+ consoleOpening=1;
+ assert(!nav.allowed(atDoor),'open cabinet doors have camera clearance on both sides');
+ assert(nav.allowed({...atDoor,y:1.80}),'camera can look down over the doors');
+}
+const inSwing={x:-.49,y:.86,z:17.96};
+assert(nav.allowed(inSwing),'space beside a fully open door is reachable');
+assert(!nav.canSwingFoyer(inSwing,1,0),'closing tests the entire swept arc');
+assert(nav.allowed({x:.17,y:.86,z:18.05}),'the visitor can inspect the shelves between the doors');
 console.log('House navigation: doors, return path, arch, glazing, furniture, garden aisles, planted beds, safe closing and fast movement passed.');

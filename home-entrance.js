@@ -75,10 +75,21 @@ export function bindHouseInteraction({house,scene,camera,canvas,onInteract=()=>{
   const objects=[];scene.traverse(o=>{if(o.isMesh&&visible(o)&&!o.userData.sceneControlPick&&!o.userData.doorPick&&!o.userData.fiberCount&&!o.userData.isHand&&o.material?.visible!==false)objects.push(o);});
   const obstruction=ray.intersectObjects(objects,false)[0];return !obstruction||obstruction.distance>=target.distance-.015?target.object.userData.houseAction:false;
  }
- function show(value,e={}){canvas.dataset.houseHover=value?'true':'';canvas.style.cursor=value||canvas.dataset.doorHover==='true'||canvas.dataset.drawerHover==='true'||canvas.dataset.wardrobeHover==='true'?'pointer':'';if(!tip)return;tip.hidden=!value;if(value){tip.textContent=value==='entry'?(house.entry.root.userData.open?'點門把關上大門':'點門把打開大門'):(house.reading.lampOn?'點拉繩關閉閱讀燈':'點拉繩打開閱讀燈');tip.style.left=Math.max(8,Math.min(innerWidth-210,(e.clientX||innerWidth/2)+16))+'px';tip.style.top=Math.max(8,Math.min(innerHeight-60,(e.clientY||innerHeight/2)+18))+'px';}}
- canvas.addEventListener('pointerdown',e=>{if(e.button===0)down={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),hit:hit(e)};});
+ const actions={
+  entry:{label:()=>house.entry.root.userData.open?'點門把關上大門':'點門把打開大門',toggle:()=>house.entry.toggle()},
+  lamp:{label:()=>house.reading.lampOn?'點拉繩關閉閱讀燈':'點拉繩打開閱讀燈',toggle:()=>house.reading.toggleLamp()},
+  foyerConsole:{label:()=>house.foyer.state.open?'闔上玄關櫃':'打開玄關櫃',toggle:()=>house.foyer.toggle()}
+ };
+ function show(value,e={}){canvas.dataset.houseHover=value?'true':'';canvas.style.cursor=value||canvas.dataset.doorHover==='true'||canvas.dataset.drawerHover==='true'||canvas.dataset.wardrobeHover==='true'?'pointer':'';if(!tip)return;tip.hidden=!value;if(value){tip.textContent=actions[value].label();tip.style.left=Math.max(8,Math.min(innerWidth-210,(e.clientX||innerWidth/2)+16))+'px';tip.style.top=Math.max(8,Math.min(innerHeight-60,(e.clientY||innerHeight/2)+18))+'px';}}
+ canvas.addEventListener('pointerdown',e=>{if(!e.isPrimary){down=null;return;}if(e.button===0)down={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),hit:hit(e)};});
  canvas.addEventListener('pointermove',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>7)down.hit=false;if(e.buttons||performance.now()-last<70)return;last=performance.now();show(hit(e),e);});
- canvas.addEventListener('pointerup',e=>{if(down&&down.id===e.pointerId&&down.hit&&performance.now()-down.time<700&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<7&&hit(e)===down.hit){let ok=true;if(down.hit==='entry')ok=house.entry.toggle();else house.reading.toggleLamp();onInteract();show(false);if(!ok){show('entry',e);tip.textContent='先退離門片，再關門';setTimeout(()=>show(false),1600);}}down=null;});
+ canvas.addEventListener('pointerup',e=>{
+  if(down&&down.id===e.pointerId&&down.hit&&performance.now()-down.time<700&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<7&&hit(e)===down.hit){
+   const action=down.hit,result=actions[action].toggle();onInteract();show(false);
+   if(action==='entry'&&result===false&&tip){show('entry',e);tip.textContent='先退離門片，再關門';setTimeout(()=>show(false),1600);}
+  }
+  down=null;
+ });
  const clear=()=>{down=null;show(false);};canvas.addEventListener('pointercancel',clear);canvas.addEventListener('pointerleave',()=>show(false));canvas.addEventListener('wheel',()=>show(false),{passive:true});document.addEventListener('pointerdown',()=>show(false));addEventListener('keydown',()=>show(false));addEventListener('blur',clear);
  return {hitTest:hit};
 }

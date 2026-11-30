@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import {craft, contactShadow, roundedShape} from './house-craft.js';
-import {cloneMiniPinkCarrot} from './wardrobe-carrot-storage.js?revision=mini-carrot-template-1';
 import {FOYER_CONSOLE} from './house-layout.js?revision=foyer-cane-4';
 import {caneMaterial} from './foyer-textiles.js?revision=foyer-sewn-2';
 import {makeRunner} from './foyer-runner.js?revision=foyer-sewn-2';
 import {rabbitDishGeometry, stonewareGlaze} from './foyer-ceramics.js?revision=foyer-sewn-2';
+import {fitConsoleInterior,makeCarrotFob} from './foyer-console-interior.js';
+import {hingeX,hingeZ,leafWidth,leafHeight,leafBottom,maxAngle} from './foyer-console-layout.js';
 
 function makeKeyDish(cabinet, m, topY) {
   const {group, mesh, tube, panel} = craft(cabinet,'Foyer');
@@ -40,27 +41,14 @@ function makeKeyDish(cabinet, m, topY) {
       ringCenter[2]+.84*radius*Math.sin(a)]);
   }
   tube(dish,'split brass keyring',coil,.0055,brass);
-  const charm=cloneMiniPinkCarrot(0);
+  const charm=makeCarrotFob(0);
   charm.name='Foyer | original wardrobe carrot key fob';
   const charmHolder=group('velour key fob pose',[.053,.087,.173],-.41,dish);
   contactShadow(dish,.097,.065,.096,.119,.72,.044);
   charm.rotation.x=-Math.PI/2; charm.scale.set(.103,.139,.081); charmHolder.add(charm);
-  // On the miniature, the face stitches need to crest the short pile.
   for(const part of charm.children) {
     if(!part.isMesh)continue;
-    if(part.name.endsWith('short curved carrot embroidery')){
-      part.geometry=part.geometry.clone();
-      const pos=part.geometry.attributes.position;
-      part.geometry.computeBoundingBox();
-      const center=part.geometry.boundingBox.getCenter(new THREE.Vector3());
-      for(let i=0;i<pos.count;i++){
-        const x=pos.getX(i), y=pos.getY(i);
-        pos.setXY(i,center.x+1.8*(x-center.x),center.y+1.65*(y-center.y));
-      }
-      pos.needsUpdate=true;part.geometry.computeVertexNormals();part.geometry.computeBoundingSphere();
-      part.position.z+=.062;
-      part.material=part.material.clone();part.material.color.set('#ae7378');
-    }else if(part.name.endsWith('continuous padded carrot body') || part.userData.fiberCount>1000){
+    if(part.name.endsWith('continuous padded carrot body') || part.userData.fiberCount>1000){
       part.material=part.material.clone();part.material.color.set('#d38d94');
     }
   }
@@ -69,7 +57,7 @@ function makeKeyDish(cabinet, m, topY) {
     [.061,.167,-.059],[.052,.159,-.062],[.077,.132,-.052],[.132,.087,-.029]],.0048,m.rose);
 }
 
-function makeConsole(parent,m) {
+function makeConsole(parent,m,{slippers,canSwing=()=>true}={}) {
   const {box,oval,panel,tube,group,rod}=craft(parent,'Foyer');
   const {x,z,width,depth,height}=FOYER_CONSOLE;
   const cabinet=group('hinoki and cane console',[x,-.04,z],Math.PI);
@@ -80,17 +68,27 @@ function makeConsole(parent,m) {
     foot.rotation.z=-side*.045;
   }
   box(cabinet,'inset plinth',[width-.22,.105,depth-.13],[0,.21,0],m.edge,.035);
-  box(cabinet,'rounded hinoki carcass',[width-.055,height-.32,depth-.065],
-    [0,(height+.16)/2,-.018],m.wood,.062);
+  for(const side of [-1,1]){
+    box(cabinet,'rounded hinoki side stile',[.089,height-.31,depth-.043],
+      [side*(hw-.066),(height+.16)/2,-.008],m.wood,.025);
+  }
+  const boardWidth=(width-.16)/5;
+  for(let i=0;i<5;i++){
+    const board=box(cabinet,'matched hinoki back board',[boardWidth,1.25,.055],[(i-2)*boardWidth,.924,-hd+.057],m.inner,.005);
+    const uv=board.geometry.attributes.uv;
+    for(let j=0;j<uv.count;j++)uv.setXY(j,.65*uv.getX(j)+.29*i,.84*uv.getY(j)+.21*(i%3));
+  }
+  box(cabinet,'solid upper rail',[width-.09,.096,depth-.058],[0,1.486,-.008],m.horizontal,.018);
+  box(cabinet,'inner cabinet floor',[width-.14,.059,depth-.055],[0,.307,-.010],m.pale,.016);
   box(cabinet,'lower cross grain apron',[width-.042,.114,depth-.035],[0,.276,.004],m.horizontal,.039);
   box(cabinet,'gently eased top',[width,.137,depth],[0,topY-.0685,0],m.horizontal,.056);
-  const doorDepth=hd-.002, doorW=(width-.235)/2, doorH=height-.54;
-  const doorY=.335+doorH/2, weave=caneMaterial();
-  box(cabinet,'shadow gap behind paired doors',[width-.16,doorH+.035,.025],
-    [0,doorY,doorDepth-.026],m.edge,.012);
+  const doorW=leafWidth, doorH=leafHeight, doorY=leafBottom+doorH/2, weave=caneMaterial();
+  const pivots=[],pickTargets=[];
   const band=m.material('Foyer | waxed cane binding','#b78954',.73);
   for(const side of [-1,1]) {
-    const leaf=group('inset cane door',[side*(doorW/2+.013),doorY,doorDepth],0,cabinet);
+    const pivot=group('cane door hinge',[side*hingeX,doorY,hingeZ],0,cabinet);
+    pivots.push(pivot);
+    const leaf=group('inset cane door',[-side*doorW/2,0,0],0,pivot);
     const outer=roundedShape(doorW,doorH,.076);
     const aperture=roundedShape(doorW-.14,doorH-.15,.108);
     outer.holes.push(new THREE.Path(aperture.getPoints(22)));
@@ -105,13 +103,40 @@ function makeConsole(parent,m) {
         [.029,.040,.018],m.brass).rotation.z=-a;
     }
     oval(knob,'flower centre',[0,0,.069],[.025,.025,.015],m.brass);
+    for(const y of [-.355,.355]){
+      rod(pivot,'hinge knuckle',[0,y-.055,0],[0,y+.055,0],.015,m.brass);
+      box(leaf,'brass hinge plate',[.065,.083,.009],[side*(doorW/2-.034),y,-.007],m.brass,.007);
+      for(const dy of [-.021,.021]){
+        oval(leaf,'hinge pin head',[side*(doorW/2-.047),y+dy,-.013],[.006,.006,.003],m.brass);
+      }
+    }
+    pivot.traverse(o=>{if(o.isMesh){o.userData.houseAction='foyerConsole';pickTargets.push(o);}});
   }
+  const interior=fitConsoleInterior(cabinet,m,slippers);
+  interior.visible=false;
   makeKeyDish(cabinet,m,topY);
   contactShadow(parent,x,z,hw+.22,hd+.18,.37);
-  return cabinet;
+  const state={open:false,amount:0};
+  let from=0,start=0;
+  function toggle(time=performance.now()){
+    from=state.amount;start=time;state.open=!state.open;
+  }
+  function update(time){
+    const target=Number(state.open);
+    if(state.amount===target)return;
+    const t=Math.max(0,Math.min(1,(time-start)/(780*Math.abs(target-from))));
+    const next=from+(target-from)*t*t*(3-2*t);
+    if(!canSwing(state.amount,next)){from=state.amount;start=time;return;}
+    state.amount=t===1?target:next;
+    pivots[0].rotation.y=-state.amount*maxAngle;
+    pivots[1].rotation.y=state.amount*maxAngle;
+    interior.visible=state.amount>0;
+  }
+  return {root:cabinet,state,pickTargets,toggle,update};
 }
 
-export function addFoyerFurniture(hall,materials) {
-  makeConsole(hall,materials);
+export function addFoyerFurniture(hall,materials,options) {
+  const console=makeConsole(hall,materials,options);
   makeRunner(hall,materials);
+  return console;
 }

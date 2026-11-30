@@ -2,6 +2,7 @@
 // bedroom and hallway; a wider overall bounding box would allow wall clipping.
 const RADIUS=.16;
 import {HOUSE_BOUNDS,HOUSE_ORIGIN,ENTRY,FOYER_CONSOLE,READING_OBSTACLES,GARDEN_OBSTACLES} from './house-layout.js?revision=foyer-cane-4';
+import {consoleLeafBlocks} from './foyer-console-layout.js';
 const consoleX=HOUSE_ORIGIN.x+FOYER_CONSOLE.x,consoleZ=HOUSE_ORIGIN.z+FOYER_CONSOLE.z;
 const OBSTACLES=[...READING_OBSTACLES,...GARDEN_OBSTACLES,{
   x0:consoleX-FOYER_CONSOLE.width/2,x1:consoleX+FOYER_CONSOLE.width/2,
@@ -14,7 +15,8 @@ const stepsBetween=(dx,dy,dz)=>Math.max(1,Math.ceil(Math.hypot(dx,dy,dz)/.055));
 const inBox=(p,b)=>p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1&&p.z>=b.z0&&p.z<=b.z1;
 const insideFurniture=(p,b)=>p.x>b.x0-RADIUS&&p.x<b.x1+RADIUS&&p.z>b.z0-RADIUS&&p.z<b.z1+RADIUS&&p.y>b.y0&&p.y<b.y1+RADIUS;
 
-export function createNavigation(getDoorAngle,getEntryAngle=()=>0){
+export function createNavigation(getDoorAngle,getEntryAngle=()=>0,getConsoleAmount=()=>0){
+ const cabinetBlocks=(p,amount=getConsoleAmount())=>consoleLeafBlocks(p,amount,RADIUS);
  function nookOpening(p){
   if(p.x< -9.55||p.x> -8.85||p.z<13.85||p.z>17.61||p.y<.3)return false;
   const q=(p.z-15.73)/1.89;
@@ -45,7 +47,7 @@ export function createNavigation(getDoorAngle,getEntryAngle=()=>0){
  function allowed(p){
   if(!(inBox(p,ROOM)||inHallway(p)||doorway(p)))return false;
   if(OBSTACLES.some(b=>insideFurniture(p,b)))return false;
-  return !leafBlocks(p)&&!entryLeafBlocks(p);
+  return !leafBlocks(p)&&!entryLeafBlocks(p)&&!cabinetBlocks(p);
  }
  function constrain(p){
   if(allowed(p))return p;
@@ -53,6 +55,7 @@ export function createNavigation(getDoorAngle,getEntryAngle=()=>0){
   for(const box of [ROOM,HALL,PASSAGE,GARDEN]){
    const q={x:clamp(p.x,box.x0,box.x1),y:clamp(p.y,box.y0,box.y1),z:clamp(p.z,box.z0,box.z1)};
    for(const b of OBSTACLES)if(insideFurniture(q,b))q.y=Math.max(q.y,b.y1+RADIUS+.03);
+   if(cabinetBlocks(q))q.y=Math.max(q.y,FOYER_CONSOLE.height+RADIUS);
    if(leafBlocks(q))q.z=box===ROOM?9.75:10.66;
    if(!allowed(q))continue;
    const d=(q.x-p.x)**2+(q.y-p.y)**2+(q.z-p.z)**2;if(d<distance){best=q;distance=d;}
@@ -105,5 +108,6 @@ export function createNavigation(getDoorAngle,getEntryAngle=()=>0){
   if(to<1.05&&to<from&&p.z>HALL.z1&&p.z<GARDEN.z0&&entryOpening(p))return false;
   return swingClear(p,from,to,entryLeafBlocks);
  }
- return {move,rotateAround,constrain,clearPath,allowed,inHallway,canClose,canCloseEntry,region:p=>inBox(p,GARDEN)?'garden':entryOpening(p)?'home entrance':inBox(p,PASSAGE)||nookOpening(p)?'reading room':inBox(p,HALL)?'hallway':doorway(p)&&p.z>10.02?'bedroom doorway':'bedroom'};
+ const canSwingFoyer=(p,from,to)=>swingClear(p,from,to,cabinetBlocks);
+ return {move,rotateAround,constrain,clearPath,allowed,inHallway,canClose,canCloseEntry,canSwingFoyer,region:p=>inBox(p,GARDEN)?'garden':entryOpening(p)?'home entrance':inBox(p,PASSAGE)||nookOpening(p)?'reading room':inBox(p,HALL)?'hallway':doorway(p)&&p.z>10.02?'bedroom doorway':'bedroom'};
 }
