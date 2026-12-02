@@ -76,6 +76,7 @@ export function bindHouseInteraction({house,scene,camera,canvas,onInteract=()=>{
   const obstruction=ray.intersectObjects(objects,false)[0];return !obstruction||obstruction.distance>=target.distance-.015?target.object.userData.houseAction:false;
  }
  const actions={
+  bedroomLight:{label:()=>house.bedroomLight.on?'關閉臥室主燈':'開啟臥室主燈',toggle:()=>house.bedroomLight.toggle()},
   entry:{label:()=>house.entry.root.userData.open?'點門把關上大門':'點門把打開大門',toggle:()=>house.entry.toggle()},
   lamp:{label:()=>house.reading.lampOn?'點拉繩關閉閱讀燈':'點拉繩打開閱讀燈',toggle:()=>house.reading.toggleLamp()},
   foyerConsole:{label:()=>house.foyer.state.open?'闔上玄關櫃':'打開玄關櫃',toggle:()=>house.foyer.toggle()}

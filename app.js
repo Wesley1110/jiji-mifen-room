@@ -9,13 +9,15 @@ import {initMenu} from './menu.js?revision=room-details-1';
 import {createBedsideSlippers} from './house-slippers.js?revision=room-details-4';
 import {createFairytaleDoor,bindDoorInteraction} from './door.js?revision=foyer-storage-1';
 import {createNavigation} from './navigation.js?revision=foyer-storage-1';
-import {bindHouseInteraction} from './home-entrance.js?revision=foyer-storage-1';
+import {bindHouseInteraction} from './home-entrance.js?revision=daisy-ceiling-1';
 import {createPetting} from './petting.js?revision=plump-paw-4';
 import {createStorybookDesk} from './storybook-desk.js?revision=family-print-1';
 import {createStorybookNightstand} from './storybook-nightstand.js?revision=nightstand-v5';
 import {bindDrawerInteraction} from './nightstand-drawer.js?revision=family-print-1';
 import {createHallwayGallery} from './hallway-gallery.js?revision=hallway-gallery-1';
 import {createStorybookDresser} from './storybook-dresser.js?revision=window-dresser-3';
+import {fitBedroomCurtains} from './bedroom-curtains.js?revision=buttercream-3';
+import {addBedroomCeiling} from './bedroom-ceiling.js?revision=cloud-star-2';
 import {createStorybookWardrobe} from './storybook-wardrobe.js?revision=mini-carrot-template-1';
 import {bindWardrobeInteraction} from './wardrobe-interaction.js?revision=bunny-wardrobe-5';
 
@@ -58,7 +60,10 @@ const walls=[];const poses={
  entry:{pos:[-5.10,2.50,15.15],target:[-7.15,1.75,19.48]},
  porch:{pos:[-6.60,2.45,25.70],target:[-7.15,1.90,19.53]},
  garden:{pos:[1.55,4.16,27.80],target:[-7.35,.68,24.75]},
- window:{pos:[.3,4.1,5.6],target:[5.5,3.4,.6]},
+ window:{pos:[-1.0,3.97,2.48],target:[5.06,3.12,.60]},
+ ceiling:{pos:[-6.62,4.75,5.15],target:[-5.08,7.90,3.72]},
+ ceilingRoom:{pos:[-9.72,3.65,8.72],target:[-3.30,5.65,2.10]},
+ bedroomSwitch:{pos:[-2.70,1.88,8.35],target:[-2.29,1.69,10.17]},
  plan:{pos:[-2.6,19.5,3.51],target:[-2.6,0,3.5]}
 };
 const setPressed=(id,val)=>{$(id).classList.toggle('selected',val);$(id).setAttribute('aria-pressed',String(val));};
@@ -90,7 +95,7 @@ function guardOrbit(){
 function orbitLimits(overhead){
  if(!orbit)return;
  orbit.minDistance=overhead ? 11 : .65;
- orbit.maxPolarAngle=overhead ? .50 : Math.PI*.49;
+ orbit.maxPolarAngle=overhead ? .50 : ['window','ceiling','ceilingRoom'].includes(currentView) ? Math.PI*.965 : Math.PI*.49;
  orbit.screenSpacePanning=!overhead;
 }
 function doorPathClear(check,from,to){
@@ -104,6 +109,17 @@ function goTo(name,instant=false){
  settingPose=true;transition=null;clearFloat();setMode('orbit');let p=poses[name];
  if(name==='gallery'){const distance=THREE.MathUtils.clamp(10.15/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect),4.8,10.5);p={pos:[2.044-distance,2.55,14.89],target:[2.044,2.27,14.89]};}
  const enteringSecret=name==='deskSecret'&&closeupView!==name;
+ if(name==='window'){
+  const distance=Math.max(6.75,6.12/camera.aspect)/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)));
+  const [x,y,z]=p.target;
+  p={target:p.target,pos:[x-.946*distance,y+.14*distance,z+.292*distance]};
+ }
+ if(name==='ceiling'){
+  const offset=new THREE.Vector3(...p.pos).sub(new THREE.Vector3(...p.target)).normalize();
+  const fieldHeight=Math.max(3.45,3.70/camera.aspect);
+  const distance=fieldHeight/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)));
+  p={target:p.target,pos:offset.multiplyScalar(distance).add(new THREE.Vector3(...p.target)).toArray()};
+ }
  if(name==='foyerCabinet'){
   const fieldHeight=Math.max(2.35,4.95/camera.aspect);
   const distance=fieldHeight/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)));
@@ -207,6 +223,12 @@ async function init(){
    return mat;
   });if(o.material.length===1)o.material=o.material[0];
  });scene.add(gltf.scene);
+ const curtains=fitBedroomCurtains(gltf.scene);
+ if(curtains){meshCount+=curtains.meshDelta;walls.push({mesh:curtains.root,name:'Wall 04 | window curtains'});}
+ const bedroomLight=addBedroomCeiling(scene,walls);
+ walls.push({mesh:bedroomLight.plate,name:'Wall 03 | carrot switch'});
+ bedroomLight.canopy.traverse(o=>{if(o.isMesh)meshCount++;});
+ meshCount+=bedroomLight.pickTargets.length;
  const bed=upgradeFairytaleBed(gltf.scene,cloth);scene.add(bed);meshCount+=bed.userData.meshCount-bed.userData.replacedMeshes;
  $('loadText').textContent='梳理柔軟的細短絨毛';plush=await loadFineFur(gltf.scene);scene.add(plush);const fiberCount=plush.userData.fiberCount;$('progress').style.width='100%';
  placeBedOccupants(gltf.scene,plush);
@@ -226,6 +248,8 @@ async function init(){
  const doorInteraction=bindDoorInteraction({door,scene,camera,canvas:renderer.domElement,onInteract:interact});
  const drawerInteraction=bindDrawerInteraction({drawers:[drawer,deskDrawer,deskDrawer.compartment,deskDrawer.bookControl],scene,camera,canvas:renderer.domElement,onInteract:interact});
  const wardrobeInteraction=bindWardrobeInteraction({wardrobe:wardrobeController,scene,camera,canvas:renderer.domElement,onInteract:interact});
+ door.house.bedroomLight=bedroomLight;
+ door.house.pickTargets.push(...bedroomLight.pickTargets);
  const houseInteraction=bindHouseInteraction({house:door.house,scene,camera,canvas:renderer.domElement,onInteract:interact});
  petting=createPetting({scene,root:gltf.scene,plush,camera,canvas:renderer.domElement,getMode:()=>mode,setMode,onInteract:interact,isSceneControl:e=>doorInteraction.hitTest(e)||drawerInteraction.hitTest(e)||wardrobeInteraction.hitTest(e)||houseInteraction.hitTest(e)});
  setPressed('float',floating);await renderer.compileAsync(scene,camera);
@@ -260,6 +284,7 @@ function animate(time){
  // Keep the doorway and room walls when looking back from inside the hall.
  // Cutaway walls remain available for external overview/orbit cameras.
  const interiorView=mode==='fly'||navigation.inHallway(camera.position);
+ door?.house.bedroomLight.updateView(currentView==='plan',camera.position.y);
  for(const w of walls){w.mesh.visible=interiorView||!(w.name.startsWith('Wall 01')&&camera.position.z< -3.2 || w.name.startsWith('Wall 02')&&camera.position.x< -10.65 || w.name.startsWith('Wall 03')&&camera.position.z>10.15 || w.name.startsWith('Wall 04')&&camera.position.x>5.45);}
  if(door){door.group.visible=interiorView||camera.position.z<=10.15;door.update(time,camera.position);}
  door?.house.update(time,camera);drawer?.update(time);deskDrawer?.update(time);wardrobeController?.update(time);petting?.update(time,dt);plush?.userData.updateLOD(camera);renderer.render(scene,camera);frames++;if(time-fpsTime>1000){$('fps').textContent=`${Math.round(frames*1000/(time-fpsTime))} fps`;frames=0;fpsTime=time;}
